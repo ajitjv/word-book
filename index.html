@@ -106,6 +106,9 @@ textarea.f{min-height:96px;resize:vertical}
 #gem .gbtn{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border-radius:10px;background:var(--blue);color:var(--on);font-weight:600;text-decoration:none}
 .arow{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:6px}
 .gs{font-size:13px;color:var(--mute)}
+.gfill{background:var(--blue);border-color:var(--blue);color:var(--on);font-weight:600}
+#keyBox{margin:8px 0;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card)}
+#keyBox a{color:var(--blue)}
 .acts{display:flex;gap:10px;margin:22px 0 10px}
 .acts .p{flex:1}
 </style>
@@ -116,6 +119,13 @@ textarea.f{min-height:96px;resize:vertical}
     <div class="row" style="flex-wrap:nowrap">
       <input id="fWord" class="f" required placeholder="e.g. serendipity" autocapitalize="none" style="flex:1">
       <button type="button" id="fill" class="hide" style="flex:none"></button>
+    </div>
+    <div class="arow" style="margin-top:8px"><button type="button" id="dictBtn">Look up (free dictionary)</button><button type="button" id="gemBtn" class="gfill">Fill with Gemini</button></div>
+    <div id="keyBox" class="hide">
+      <label for="gKey">Your Gemini API key <span>saved only on this phone, sent only to Google</span></label>
+      <input id="gKey" class="f" type="password" autocomplete="off" spellcheck="false" placeholder="Paste your key here">
+      <p class="gs">Get a free key: open <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a>, sign in with Google, tap <b>Create API key</b> and copy it.</p>
+      <div class="arow"><button type="button" class="p" id="gKeySave">Save key</button><button type="button" id="gKeyDel">Remove saved key</button></div>
     </div>
     <p id="fillMsg"></p>
     <details id="gem">
@@ -351,7 +361,7 @@ function openEdit(w){
   $('fillMsg').textContent='';
   show('edit'); if(!w)setTimeout(()=>$('fWord').focus(),50);
 }
-function clearForm(){$('form').reset();editing=null;$('gem').open=false;$('gemMsg').textContent=''}
+function clearForm(){$('form').reset();editing=null;$('gem').open=false;$('gemMsg').textContent='';$('keyBox').classList.add('hide')}
 $('form').addEventListener('submit',e=>{
   e.preventDefault();
   const v={};for(const k in F)v[k]=$(F[k]).value.trim();
@@ -399,6 +409,79 @@ document.querySelectorAll('a.ai').forEach(a=>a.addEventListener('click',e=>{
     Promise.resolve(copied).catch(()=>{}).finally(()=>{location.href=intent});
   } else a.href=web;
 }));
+/* --- Free dictionary look-up --- */
+async function dictLookup(word){
+  const r=await fetch('https://api.dictionaryapi.dev/api/v2/entries/en/'+encodeURIComponent(word.toLowerCase()));
+  if(r.status===404)return null;
+  if(!r.ok)throw new Error('dict '+r.status);
+  const d=await r.json(), ms=d.flatMap(e=>e.meanings||[]), first=ms[0];
+  if(!first||!first.definitions?.length)return null;
+  const examples=ms.flatMap(m=>(m.definitions||[]).map(x=>x.example)).filter(Boolean).slice(0,2);
+  const synonyms=[...new Set(ms.flatMap(m=>[...(m.synonyms||[]),...(m.definitions||[]).flatMap(x=>x.synonyms||[])]))].slice(0,4);
+  const ph=d.find(e=>e.phonetic)?.phonetic||d.flatMap(e=>e.phonetics||[]).find(p=>p.text)?.text||'';
+  const others=[...new Set(ms.map(m=>m.partOfSpeech))].filter(x=>x&&x!==first.partOfSpeech);
+  const notes=[ph?'Pronounced '+ph+'.':'',others.length?'Also used as: '+others.join(', ')+'.':''].filter(Boolean).join(' ');
+  return {pos:first.partOfSpeech,meaning:first.definitions[0].definition,examples,synonyms,notes};
+}
+$('dictBtn').addEventListener('click',async()=>{
+  const word=$('fWord').value.trim(), m=$('fillMsg'), b=$('dictBtn');
+  if(!word){m.textContent='Type the word first.';$('fWord').focus();return}
+  b.disabled=true;m.textContent='Looking up “'+word+'”…';
+  try{
+    const r=await dictLookup(word);
+    if(!r)m.textContent='“'+word+'” isn\'t in the free dictionary (common for phrases). Try Fill with Gemini or another AI.';
+    else{applyDetails(r);m.textContent='Filled from the free dictionary'+(r.examples.length?'':' — it had no example sentence, so add your own or try Gemini')+'.'}
+  }catch(e){m.textContent='Couldn\'t reach the dictionary. Check your internet and try again.'}
+  b.disabled=false;
+});
+/* --- Gemini with the user's own key --- */
+const GK='wordbook.geminiKey', GM='wordbook.geminiModel';
+function getKey(){try{return localStorage.getItem(GK)||''}catch(e){return''}}
+function keyUI(){const k=!!getKey();$('gemBtn').textContent=k?'Fill with Gemini':'Fill with Gemini (add free key)';$('gKeyDel').classList.toggle('hide',!k)}
+keyUI();
+$('gKeySave').addEventListener('click',()=>{
+  const v=$('gKey').value.trim();
+  if(!v){$('fillMsg').textContent='Paste your key first.';return}
+  try{localStorage.setItem(GK,v)}catch(e){}
+  $('gKey').value='';$('keyBox').classList.add('hide');keyUI();
+  $('fillMsg').textContent='Key saved on this phone. Tap Fill with Gemini.';
+});
+$('gKeyDel').addEventListener('click',()=>{try{localStorage.removeItem(GK);localStorage.removeItem(GM)}catch(e){}keyUI();$('fillMsg').textContent='Gemini key removed from this phone.'});
+async function geminiAsk(key,prompt){
+  const base='https://generativelanguage.googleapis.com/v1beta/models';
+  const body=JSON.stringify({contents:[{parts:[{text:prompt}]}],generationConfig:{responseMimeType:'application/json',temperature:0.3}});
+  const go=m=>fetch(base+'/'+m+':generateContent?key='+encodeURIComponent(key),{method:'POST',headers:{'Content-Type':'application/json'},body});
+  let model;try{model=localStorage.getItem(GM)}catch(e){}
+  let r=await go(model||'gemini-flash-latest');
+  if(r.status===404||(r.status===400&&!model)){
+    // find a current Flash model this key can use
+    const l=await fetch(base+'?pageSize=200&key='+encodeURIComponent(key));
+    if(l.ok){
+      const j=await l.json(), ver=n=>parseFloat((n.match(/gemini-(\d+(\.\d+)?)/)||[])[1]||0);
+      const c=(j.models||[]).filter(x=>(x.supportedGenerationMethods||[]).includes('generateContent')&&/gemini-[\d.]+-flash$/.test(x.name.replace('models/',''))).sort((a,b)=>ver(b.name)-ver(a.name));
+      if(c[0]){model=c[0].name.replace('models/','');try{localStorage.setItem(GM,model)}catch(e){}r=await go(model)}
+    } else r=l;
+  }
+  if(!r.ok){const e=await r.json().catch(()=>({}));const err=new Error(e.error?.message||'');err.status=r.status;throw err}
+  const j=await r.json();
+  return (j.candidates?.[0]?.content?.parts||[]).map(p=>p.text||'').join('');
+}
+$('gemBtn').addEventListener('click',async()=>{
+  const key=getKey(), m=$('fillMsg'), b=$('gemBtn');
+  if(!key){$('keyBox').classList.toggle('hide');m.textContent='';return}
+  const word=$('fWord').value.trim();
+  if(!word){m.textContent='Type the word first.';$('fWord').focus();return}
+  b.disabled=true;m.textContent='Asking Gemini…';
+  try{
+    const txt=await geminiAsk(key,gemQuestion(word));
+    if(applyDetails(parseGemini(txt)))m.textContent='Filled by Gemini — check the details before saving.';
+    else m.textContent='Gemini didn\'t send usable details. Try again.';
+  }catch(e){
+    const msg=(e.message||'').toLowerCase();
+    m.textContent=e.status===429?'Gemini\'s free limit is reached for now. Wait a minute and try again.':(e.status===400||e.status===403)&&/key|permission|api/.test(msg)?'That Gemini key didn\'t work. Check it, or remove it and paste it again.':e.status?'Gemini said: '+(e.message||('error '+e.status)):'Couldn\'t reach Gemini. Check your internet and try again.';
+  }
+  b.disabled=false;
+});
 function parseGemini(t){
   // Clean what chat apps add when copying: code fences, markdown backslashes, curly quotes
   let s=t.replace(/```(json)?/gi,'').replace(/\\([\[\]_*#~`>-])/g,'$1');
