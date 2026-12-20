@@ -377,7 +377,7 @@ function applyDetails(r){
 }
 /* --- External AI hand-off: copy a question, paste the answer back --- */
 function gemQuestion(word){
-  return `Give dictionary-style details for the English word or phrase "${word}". Reply with ONLY this JSON, no other text:
+  return `Give dictionary-style details for the English word or phrase "${word}". Reply with ONLY this JSON, no other text, and don't use double quotes inside the text (use single quotes instead):
 {"pos":"noun, verb, adjective, adverb, phrase, idiom, preposition, conjunction or other","meaning":"clear plain-English meaning in one or two short sentences","examples":["natural example sentence 1","natural example sentence 2"],"synonyms":["up to 4 synonyms"],"notes":"one short line: pronunciation hint and usage tip"}`;
 }
 $('gemGo').addEventListener('click',e=>{
@@ -400,9 +400,29 @@ document.querySelectorAll('a.ai').forEach(a=>a.addEventListener('click',e=>{
   } else a.href=web;
 }));
 function parseGemini(t){
-  const s=t.replace(/```(json)?/gi,'');
+  // Clean what chat apps add when copying: code fences, markdown backslashes, curly quotes
+  let s=t.replace(/```(json)?/gi,'').replace(/\\([\[\]_*#~`>-])/g,'$1');
   const a=s.indexOf('{'),b=s.lastIndexOf('}');
-  if(a>=0&&b>a){try{return JSON.parse(s.slice(a,b+1))}catch(e){}}
+  if(a>=0&&b>a){
+    const body=s.slice(a,b+1);
+    try{return JSON.parse(body)}catch(e){}
+    try{return JSON.parse(body.replace(/[“”]/g,'"'))}catch(e){}
+    // Forgiving read: split on the known field names, so stray quotes inside values don't matter
+    const src=body.replace(/[“”]/g,'"');
+    const keys=[...src.matchAll(/"(pos|meaning|examples|synonyms|notes)"\s*:/g)];
+    if(keys.length){
+      const r={},un=v=>v.replace(/\\"/g,'"').replace(/\\n/g,' ').replace(/\\\\/g,'\\').trim();
+      keys.forEach((k,i)=>{
+        const end=i+1<keys.length?keys[i+1].index:src.lastIndexOf('}');
+        let v=src.slice(k.index+k[0].length,end).trim().replace(/,\s*$/,'').trim();
+        if(v.startsWith('[')){
+          v=v.replace(/^\[/,'').replace(/\]\s*$/,'').trim().replace(/^"/,'').replace(/"$/,'');
+          r[k[1]]=v?v.split(/"\s*,\s*"/).map(un).filter(Boolean):[];
+        } else r[k[1]]=un(v.replace(/^"/,'').replace(/"$/,''));
+      });
+      if(r.meaning)return r;
+    }
+  }
   // plain-text answer: look for labelled lines
   const grab=re=>{const m=s.match(re);return m?m[1].trim():''};
   const r={pos:grab(/part of speech\W*\s*([a-z ]+)/i),meaning:grab(/(?:meaning|definition)\W*\s*([^\n]+)/i),synonyms:grab(/synonyms?\W*\s*([^\n]+)/i),notes:grab(/(?:notes?|usage|pronunciation)\W*\s*([^\n]+)/i)};
