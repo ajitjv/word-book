@@ -109,6 +109,7 @@ textarea.f{min-height:96px;resize:vertical}
 .gfill{background:var(--blue);border-color:var(--blue);color:var(--on);font-weight:600}
 #keyBox{margin:8px 0;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card)}
 #keyBox a{color:var(--blue)}
+.linkbtn{background:none;border:0;padding:0 6px;color:var(--blue);text-decoration:underline;font-size:14px}
 .acts{display:flex;gap:10px;margin:22px 0 10px}
 .acts .p{flex:1}
 </style>
@@ -120,7 +121,7 @@ textarea.f{min-height:96px;resize:vertical}
       <input id="fWord" class="f" required placeholder="e.g. serendipity" autocapitalize="none" style="flex:1">
       <button type="button" id="fill" class="hide" style="flex:none"></button>
     </div>
-    <div class="arow" style="margin-top:8px"><button type="button" id="dictBtn">Look up (free dictionary)</button><button type="button" id="gemBtn" class="gfill">Fill with Gemini</button></div>
+    <div class="arow" style="margin-top:8px"><button type="button" id="dictBtn">Look up (free dictionary)</button><button type="button" id="gemBtn" class="gfill">Fill with Gemini</button><button type="button" id="gKeyEdit" class="linkbtn hide">Change Gemini key</button></div>
     <div id="keyBox" class="hide">
       <label for="gKey">Your Gemini API key <span>saved only on this phone, sent only to Google</span></label>
       <input id="gKey" class="f" type="password" autocomplete="off" spellcheck="false" placeholder="Paste your key here">
@@ -437,16 +438,17 @@ $('dictBtn').addEventListener('click',async()=>{
 /* --- Gemini with the user's own key --- */
 const GK='wordbook.geminiKey', GM='wordbook.geminiModel';
 function getKey(){try{return localStorage.getItem(GK)||''}catch(e){return''}}
-function keyUI(){const k=!!getKey();$('gemBtn').textContent=k?'Fill with Gemini':'Fill with Gemini (add free key)';$('gKeyDel').classList.toggle('hide',!k)}
+function keyUI(){const k=!!getKey();$('gemBtn').textContent=k?'Fill with Gemini':'Fill with Gemini (add free key)';$('gKeyDel').classList.toggle('hide',!k);$('gKeyEdit').classList.toggle('hide',!k)}
 keyUI();
 $('gKeySave').addEventListener('click',()=>{
   const v=$('gKey').value.trim();
   if(!v){$('fillMsg').textContent='Paste your key first.';return}
-  try{localStorage.setItem(GK,v)}catch(e){}
+  try{localStorage.setItem(GK,v);localStorage.removeItem(GM)}catch(e){}
   $('gKey').value='';$('keyBox').classList.add('hide');keyUI();
   $('fillMsg').textContent='Key saved on this phone. Tap Fill with Gemini.';
 });
-$('gKeyDel').addEventListener('click',()=>{try{localStorage.removeItem(GK);localStorage.removeItem(GM)}catch(e){}keyUI();$('fillMsg').textContent='Gemini key removed from this phone.'});
+$('gKeyDel').addEventListener('click',()=>{try{localStorage.removeItem(GK);localStorage.removeItem(GM)}catch(e){}keyUI();$('keyBox').classList.add('hide');$('fillMsg').textContent='Gemini key removed from this phone.'});
+$('gKeyEdit').addEventListener('click',()=>{$('keyBox').classList.toggle('hide');$('fillMsg').textContent='Paste a new key and tap Save key, or tap Remove saved key.'});
 async function geminiAsk(key,prompt){
   const base='https://generativelanguage.googleapis.com/v1beta/models';
   const body=JSON.stringify({contents:[{parts:[{text:prompt}]}],generationConfig:{responseMimeType:'application/json',temperature:0.3}});
