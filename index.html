@@ -119,9 +119,9 @@ textarea.f{min-height:96px;resize:vertical}
     </div>
     <p id="fillMsg"></p>
     <details id="gem">
-      <summary>Get the meaning from Claude, Gemini or another AI</summary>
+      <summary>Get the meaning from Claude, Gemini, ChatGPT or another AI</summary>
       <ol>
-        <li><div class="arow"><a class="gbtn ai" data-ai="Claude" href="https://claude.ai/new" target="_blank" rel="noopener">Ask Claude</a><a class="gbtn ai" data-ai="Gemini" href="https://gemini.google.com/app" target="_blank" rel="noopener">Ask Gemini</a><button type="button" id="gemGo">Copy for another AI</button></div><span class="gs">Opens the AI with your question typed in — just send it. The question is also copied, so you can paste it if the box is empty.</span></li>
+        <li><div class="arow"><a class="gbtn ai" data-ai="Claude" href="https://claude.ai/new" target="_blank" rel="noopener">Ask Claude</a><a class="gbtn ai" data-ai="Gemini" href="https://gemini.google.com/app" target="_blank" rel="noopener">Ask Gemini</a><a class="gbtn ai" data-ai="ChatGPT" href="https://chatgpt.com/" target="_blank" rel="noopener">Ask ChatGPT</a><button type="button" id="gemGo">Copy for another AI</button></div><span class="gs">Copies the question and opens the AI app (or its website if the app isn't installed). If the question isn't already typed in, long-press the box and paste, then send.</span></li>
         <li>Copy the AI's whole answer and paste it here:
           <textarea id="gemAns" class="f" placeholder="Paste the AI's answer"></textarea>
           <button type="button" id="gemUse">Fill from the answer</button></li>
@@ -385,14 +385,19 @@ $('gemGo').addEventListener('click',e=>{
   if(!word){$('gemMsg').textContent='Type the word first.';$('fWord').focus();return}
   try{navigator.clipboard.writeText(gemQuestion(word)).then(()=>$('gemMsg').textContent='Question copied — paste it into your AI app, then bring the answer back here.',()=>$('gemMsg').textContent='Could not copy automatically. Ask your AI for the meaning, part of speech, 2 examples and synonyms of “'+word+'”.')}catch(x){}
 });
-const AIURL={Claude:'https://claude.ai/new?q=',Gemini:'https://gemini.google.com/app?q='};
+const AI={Claude:{url:'claude.ai/new?q=',pkg:'com.anthropic.claude'},Gemini:{url:'gemini.google.com/app?q=',pkg:'com.google.android.apps.bard'},ChatGPT:{url:'chatgpt.com/?q=',pkg:'com.openai.chatgpt'}};
+const isAndroid=/Android/i.test(navigator.userAgent);
 document.querySelectorAll('a.ai').forEach(a=>a.addEventListener('click',e=>{
-  const word=$('fWord').value.trim(), name=a.dataset.ai;
+  const word=$('fWord').value.trim(), name=a.dataset.ai, ai=AI[name];
   if(!word){e.preventDefault();$('gemMsg').textContent='Type the word first.';$('fWord').focus();return}
-  const q=gemQuestion(word);
-  a.href=AIURL[name]+encodeURIComponent(q);
-  try{navigator.clipboard.writeText(q).catch(()=>{})}catch(x){}
-  $('gemMsg').textContent='Opening '+name+' — send the question, then copy the answer and paste it below.';
+  const q=gemQuestion(word), enc=encodeURIComponent(q), web='https://'+ai.url+enc;
+  $('gemMsg').textContent='Question copied. Opening '+name+' — send it, then copy the answer and paste it below.';
+  let copied;try{copied=navigator.clipboard.writeText(q)}catch(x){copied=Promise.resolve()}
+  if(isAndroid){
+    e.preventDefault();
+    const intent='intent://'+ai.url+enc+'#Intent;scheme=https;package='+ai.pkg+';S.browser_fallback_url='+encodeURIComponent(web)+';end';
+    Promise.resolve(copied).catch(()=>{}).finally(()=>{location.href=intent});
+  } else a.href=web;
 }));
 function parseGemini(t){
   const s=t.replace(/```(json)?/gi,'');
