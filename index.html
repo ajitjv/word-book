@@ -1,0 +1,459 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#c8341b">
+<title>Word book</title>
+<meta name="description" content="Save new words with their meaning and how they're used in a sentence.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,500;7..72,700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#14161a);--ink:light-dark(#16181c,#eceae6);--mute:light-dark(#5d626b,#a3a6ad);--line:light-dark(#e4e2de,#2c2f35);--card:light-dark(#f6f5f2,#1d2025);--red:light-dark(#c8341b,#ff6a4d);--blue:light-dark(#21507d,#8cb8e6);--on:#fff}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip;padding-bottom:84px}
+h1,h2,.w{font-family:Literata,Georgia,serif;line-height:1.05;margin:0}
+button,input,textarea,select{font:inherit;color:inherit}
+button{cursor:pointer;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--card);padding:0 16px}
+button.p{background:var(--red);border-color:var(--red);color:var(--on);font-weight:600}
+:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.wrap{max-width:720px;margin:0 auto;padding:0 16px}
+.hide{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{background:var(--red);color:var(--on)}
+header .wrap{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;padding-top:22px;padding-bottom:18px}
+header h1{font-size:38px}
+header p{margin:4px 0 0;opacity:.9;font-size:14px}
+#count{font-family:Literata,serif;font-size:40px;font-weight:700;line-height:1;text-align:right}
+#count small{display:block;font:500 13px Inter,sans-serif;opacity:.9}
+#note{font-size:13px;color:var(--mute);margin:10px 0 0}
+</style>
+<header><div class="wrap">
+  <div><h1>Word book</h1><p>Every new word, with how it's used</p></div>
+  <div id="count">0<small>words</small></div>
+</div></header>
+
+<style>
+#dBar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:12px 0 0;padding:8px 12px;border-radius:10px;background:var(--card);font-size:14px}
+#dBar svg{width:18px;height:18px;flex:none}
+#dText{flex:1 1 160px;color:var(--mute)}
+#dBar.err #dText{color:var(--red)}
+#dBar button{min-height:36px;font-size:14px;color:var(--blue);font-weight:600}
+#dBar .fbtn{display:inline-flex;align-items:center;min-height:36px;margin:0;padding:0 12px;border:1px solid var(--line);border-radius:10px;cursor:pointer;font-size:14px;font-weight:600;color:var(--blue)}
+#dBar .fbtn:focus-within{outline:3px solid var(--blue)}
+#dBar button{background:none;border:1px solid var(--line);padding:0 12px}
+</style>
+<main class="wrap">
+<div id="dBar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="2"/><path d="M12 8v7m-3-3 3 3 3-3"/></svg><span id="dText">Your words are kept on this phone.</span><button id="dSave" type="button">Save backup to phone</button><label class="fbtn">Restore from file<input id="dFile" type="file" accept=".csv,text/csv,text/comma-separated-values,text/plain" hidden></label></div>
+<p id="note" class="hide"></p>
+
+<!-- LIST VIEW -->
+<style>
+#today{margin:18px 0 6px;padding:18px;border-radius:14px;background:var(--card);border-left:6px solid var(--red)}
+#today .lab{font-size:13px;color:var(--mute);margin:0 0 6px}
+#today .w{font-size:32px}
+.pos{font-style:italic;color:var(--blue);font-size:14px}
+.tools{display:flex;gap:8px;margin:16px 0 8px;position:sticky;top:0;background:var(--bg);padding:8px 0;z-index:2}
+.tools input{flex:1;min-height:44px;border:1px solid var(--line);border-radius:10px;padding:0 12px;background:var(--bg);font-size:16px}
+.tools select{min-height:44px;border:1px solid var(--line);border-radius:10px;padding:0 8px;background:var(--bg);font-size:16px}
+#list{list-style:none;margin:0;padding:0}
+#list li{border-bottom:1px solid var(--line)}
+#list button{all:unset;display:block;width:100%;padding:14px 2px;cursor:pointer}
+#list button:focus-visible{outline:3px solid var(--blue)}
+#list .w{font-size:22px;display:inline}
+#list .m{display:block;color:var(--mute);font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--red);margin-left:8px;vertical-align:middle}
+.dot.k{background:var(--blue)}
+.empty{text-align:center;color:var(--mute);padding:40px 10px}
+.empty .w{font-size:28px;color:var(--ink);margin-bottom:8px}
+</style>
+<section id="vList">
+  <div id="today" class="hide"></div>
+  <div class="tools">
+    <input id="q" type="search" placeholder="Search words or meanings" aria-label="Search">
+    <select id="sort" aria-label="Sort"><option value="new">Newest</option><option value="az">A–Z</option><option value="learn">Learning first</option></select>
+  </div>
+  <ul id="list"></ul>
+  <div id="empty" class="empty hide"><div class="w">No words yet</div>Tap <b>Add</b> below to save the first word you learnt today.</div>
+  <p style="text-align:center;margin:24px 0"><button id="copyAll">Copy all words as text</button></p>
+</section>
+
+<!-- ADD / EDIT VIEW -->
+<style>
+#vEdit h2{font-size:30px;margin:22px 0 12px}
+label{display:block;font-weight:600;font-size:14px;margin:14px 0 6px}
+label span{font-weight:400;color:var(--mute)}
+.f{width:100%;min-height:46px;border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--bg);font-size:16px}
+textarea.f{min-height:96px;resize:vertical}
+#fWord{font-family:Literata,serif;font-size:24px}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+.row>*{flex:1 1 140px}
+#fillMsg{font-size:13px;color:var(--mute);margin:6px 0 0;min-height:1em}
+#gem{margin:8px 0 4px;padding:10px 12px;border:1px solid var(--line);border-radius:10px}
+#gem summary{cursor:pointer;font-weight:600;color:var(--blue);min-height:28px}
+#gem ol{margin:10px 0 0;padding-left:20px}
+#gem li{margin:0 0 12px}
+#gem textarea{min-height:80px;margin:6px 0}
+#gem .gbtn{background:var(--blue);border-color:var(--blue);color:var(--on);font-weight:600}
+.gs{font-size:13px;color:var(--mute)}
+.acts{display:flex;gap:10px;margin:22px 0 10px}
+.acts .p{flex:1}
+</style>
+<section id="vEdit" class="hide">
+  <h2 id="editTitle">New word</h2>
+  <form id="form" autocomplete="off">
+    <label for="fWord">Word or phrase</label>
+    <div class="row" style="flex-wrap:nowrap">
+      <input id="fWord" class="f" required placeholder="e.g. serendipity" autocapitalize="none" style="flex:1">
+      <button type="button" id="fill" class="hide" style="flex:none"></button>
+    </div>
+    <p id="fillMsg"></p>
+    <details id="gem">
+      <summary>Get the meaning from an AI</summary>
+      <ol>
+        <li><button type="button" id="gemGo" class="gbtn">Copy question</button><br><span class="gs">Open any AI app — Gemini, ChatGPT, Copilot, Perplexity — paste the question and send it.</span></li>
+        <li>Copy the AI's whole answer and paste it here:
+          <textarea id="gemAns" class="f" placeholder="Paste the AI's answer"></textarea>
+          <button type="button" id="gemUse">Fill from the answer</button></li>
+      </ol>
+      <p id="gemMsg" class="gs"></p>
+    </details>
+    <div class="row">
+      <div><label for="fPos">Part of speech</label>
+        <select id="fPos" class="f"><option value=""></option><option>noun</option><option>verb</option><option>adjective</option><option>adverb</option><option>phrase</option><option>idiom</option><option>preposition</option><option>conjunction</option><option>other</option></select></div>
+      <div><label for="fSource">Where I found it <span>optional</span></label>
+        <input id="fSource" class="f" placeholder="book, meeting, article…"></div>
+    </div>
+    <label for="fMeaning">Meaning</label>
+    <textarea id="fMeaning" class="f" required placeholder="What it means, in your own words"></textarea>
+    <label for="fEx">Example sentences <span>one per line</span></label>
+    <textarea id="fEx" class="f" placeholder="How it's used in a sentence"></textarea>
+    <label for="fSyn">Synonyms <span>optional, comma separated</span></label>
+    <input id="fSyn" class="f" placeholder="chance, fluke, luck">
+    <label for="fNotes">Notes <span>optional — usage tips, pronunciation, origin</span></label>
+    <textarea id="fNotes" class="f" style="min-height:70px"></textarea>
+    <div class="acts"><button type="button" id="cancel">Cancel</button><button class="p" type="submit" id="save">Save word</button></div>
+  </form>
+</section>
+
+<!-- DETAIL VIEW -->
+<style>
+#vDetail .top{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;margin:24px 0 4px}
+#vDetail .w{font-size:42px;overflow-wrap:anywhere}
+.say{flex:none;width:48px;padding:0;font-size:20px}
+.say svg{width:22px;height:22px;vertical-align:middle}
+.sec{margin:18px 0}
+.sec h3{font-size:13px;color:var(--mute);font-weight:600;margin:0 0 4px}
+.sec p{margin:0;font-size:17px}
+.ex{margin:0;padding:0;list-style:none}
+.ex li{border-left:4px solid var(--red);padding:6px 12px;margin:8px 0;background:var(--card);border-radius:0 8px 8px 0;font-family:Literata,serif;font-size:17px}
+.meta{font-size:13px;color:var(--mute)}
+.dacts{display:flex;gap:10px;flex-wrap:wrap;margin:26px 0}
+.dacts button{flex:1 1 120px}
+#del.warn{background:var(--red);color:var(--on);border-color:var(--red)}
+</style>
+<section id="vDetail" class="hide"></section>
+
+<!-- REVIEW VIEW -->
+<style>
+#vReview h2{font-size:30px;margin:22px 0 4px}
+#rInfo{color:var(--mute);font-size:14px;margin:0 0 14px}
+#card{all:unset;box-sizing:border-box;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;width:100%;min-height:52vh;padding:24px;border-radius:18px;background:var(--card);border-top:8px solid var(--red);cursor:pointer}
+#card:focus-visible{outline:3px solid var(--blue)}
+#card .w{font-size:44px;overflow-wrap:anywhere}
+#card .hint{color:var(--mute);font-size:14px;margin-top:14px}
+#card .ans{margin-top:16px;font-size:17px;max-width:520px}
+#card .ans i{display:block;margin-top:10px;font-family:Literata,serif;color:var(--mute)}
+.ract{display:flex;gap:10px;margin:14px 0}
+.ract button{flex:1}
+#rDone{text-align:center;padding:40px 10px}
+#rDone .w{font-size:30px;margin-bottom:8px}
+</style>
+<section id="vReview" class="hide">
+  <h2>Review</h2>
+  <p id="rInfo"></p>
+  <div id="rBox">
+    <button id="card" type="button"></button>
+    <div class="ract"><button id="rNo" type="button">Still learning</button><button id="rYes" type="button" class="p">I know it</button></div>
+  </div>
+  <div id="rDone" class="hide"></div>
+</section>
+</main>
+
+<!-- BOTTOM NAV -->
+<style>
+nav{position:fixed;left:0;right:0;bottom:0;background:var(--bg);border-top:1px solid var(--line);z-index:5;padding-bottom:env(safe-area-inset-bottom)}
+nav .wrap{display:flex;gap:6px;padding-top:8px;padding-bottom:8px}
+nav button{flex:1;border:0;background:none;font-weight:600;color:var(--mute)}
+nav button[aria-current=page]{color:var(--red);background:var(--card)}
+nav #nAdd{background:var(--red);color:var(--on)}
+#toast{position:fixed;left:50%;bottom:92px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-size:14px;z-index:6}
+</style>
+<nav><div class="wrap">
+  <button id="nList" aria-current="page">Words</button>
+  <button id="nAdd">+ Add</button>
+  <button id="nReview">Review</button>
+</div></nav>
+<div id="toast" class="hide" role="status"></div>
+
+<script>
+{
+const $=i=>document.getElementById(i);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const LS='wordbook.words.v1';
+let words=[], db=null, col=null, mode='local', editing=null, cur=null, deck=[], di=0, shown=false, sampler=null;
+
+/* ---------- storage ---------- */
+function lsLoad(){try{return JSON.parse(localStorage.getItem(LS)||'[]')}catch(e){return[]}}
+const deleted=new Set((()=>{try{return JSON.parse(localStorage.getItem(LS+'.deleted')||'[]')}catch(e){return[]}})());
+function lsSave(){try{localStorage.setItem(LS,JSON.stringify(words));localStorage.setItem(LS+'.deleted',JSON.stringify([...deleted]))}catch(e){}}
+async function put(w){
+  const i=words.findIndex(x=>x.id===w.id); if(i<0)words.push(w); else words[i]=w;
+  lsSave(); render(); noteChange();
+  if(mode==='db'){try{await db.doc(col+'/'+w.id).set(w)}catch(e){toast('Could not save online — kept on this phone')}}
+}
+async function remove(id){
+  words=words.filter(x=>x.id!==id); deleted.add(id); lsSave(); render(); noteChange();
+  if(mode==='db'){try{await db.doc(col+'/'+id).delete()}catch(e){toast('Could not delete online')}}
+}
+function note(t){const n=$('note');n.textContent=t||'';n.classList.toggle('hide',!t)}
+
+words=lsLoad(); render();
+try{navigator.storage?.persist?.()}catch(e){}
+
+/* ---------- Backup file on the phone ---------- */
+const COLS=['Word','Part of speech','Meaning','Examples','Synonyms','Notes','Source','Status','Added','Reviews','ID','Updated'];
+const LB=LS+'.lastBackup', LC=LS+'.lastChange';
+function lsGet(k){try{return +localStorage.getItem(k)||0}catch(e){return 0}}
+function lsSet(k,v){try{localStorage.setItem(k,String(v))}catch(e){}}
+function noteChange(){lsSet(LC,Date.now());bstat()}
+function bstat(){
+  const lb=lsGet(LB), lc=lsGet(LC), d=$('dText');
+  if(!words.length){d.textContent='Your words are kept on this phone. Save a backup file to your phone any time.';$('dBar').classList.remove('err');return}
+  if(!lb){d.textContent='No backup file on your phone yet';$('dBar').classList.add('err');return}
+  const when=new Date(lb).toLocaleDateString(undefined,{day:'numeric',month:'short'});
+  const stale=lc>lb&&Date.now()-lb>3*864e5;
+  d.textContent=(lc>lb?'Last backup '+when+' — new changes since':'Backed up '+when);
+  $('dBar').classList.toggle('err',stale);
+}
+function csvCell(v){v=String(v??'');return /[",\n\r]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v}
+function toCSV(){return '\ufeff'+[COLS,...[...words].sort((a,b)=>a.created-b.created).map(w=>[w.word,w.pos,w.meaning,w.examples,w.synonyms,w.notes,w.source,w.status==='known'?'Known':'Learning',new Date(w.created).toLocaleDateString('en-CA'),w.reviews||0,w.id,w.updated||w.created])].map(r=>r.map(csvCell).join(',')).join('\r\n')+'\r\n'}
+function parseCSV(t){t=t.replace(/^\ufeff/,'');const rows=[];let r=[],f='',q=false;for(let i=0;i<t.length;i++){const c=t[i];if(q){if(c==='"'){if(t[i+1]==='"'){f+='"';i++}else q=false}else f+=c}else if(c==='"')q=true;else if(c===','){r.push(f);f=''}else if(c==='\n'||c==='\r'){if(c==='\r'&&t[i+1]==='\n')i++;r.push(f);rows.push(r);r=[];f=''}else f+=c}if(f||r.length){r.push(f);rows.push(r)}return rows}
+async function importCSV(txt){
+  const rows=parseCSV(txt), h=(rows.shift()||[]).map(x=>x.trim()), ix=n=>h.indexOf(n);
+  if(ix('Word')<0||ix('Meaning')<0)throw new Error('not a Word book file');
+  let added=0,updated=0;
+  for(const r of rows){
+    const g=n=>(r[ix(n)]??'').trim(); const word=g('Word'); if(!word)continue;
+    const id=g('ID')||('w'+Date.now().toString(36)+Math.random().toString(36).slice(2,6));
+    const up=+g('Updated')||0, local=words.find(x=>x.id===id);
+    if(local&&(local.updated||0)>=up)continue;
+    deleted.delete(id);
+    const ad=Date.parse(g('Added'))||Date.now();
+    await put({...(local||{}),id,word,pos:g('Part of speech'),meaning:g('Meaning'),examples:g('Examples'),synonyms:g('Synonyms'),notes:g('Notes'),source:g('Source'),status:/known/i.test(g('Status'))?'known':'learning',reviews:+g('Reviews')||0,created:local?.created||ad,updated:up||Date.now()});
+    local?updated++:added++;
+  }
+  return {added,updated};
+}
+$('dSave').addEventListener('click',()=>{
+  if(!words.length){toast('Add a word first');return}
+  const name='word-book-'+new Date().toLocaleDateString('en-CA')+'.csv';
+  try{
+    const url=URL.createObjectURL(new Blob([toCSV()],{type:'text/csv'}));
+    const a=document.createElement('a');a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),10000);
+    lsSet(LB,Date.now());bstat();toast('Saved '+name+' to Downloads');
+  }catch(e){toast('Could not save the file')}
+});
+$('dFile').addEventListener('change',async e=>{
+  const f=e.target.files?.[0]; e.target.value=''; if(!f)return;
+  try{const r=await importCSV(await f.text());toast(r.added||r.updated?`Restored ${r.added} new, ${r.updated} updated`:'Nothing new in that file')}
+  catch(x){toast('That file is not a Word book backup')}
+});
+bstat();
+$('fill').classList.add('hide');
+
+/* ---------- views ---------- */
+const views={list:'vList',edit:'vEdit',detail:'vDetail',review:'vReview'};
+function show(v){
+  for(const k in views)$(views[k]).classList.toggle('hide',k!==v);
+  for(const[b,on]of[['nList',v==='list'||v==='detail'],['nReview',v==='review']])on?$(b).setAttribute('aria-current','page'):$(b).removeAttribute('aria-current');
+  scrollTo(0,0);
+}
+function toast(t){const e=$('toast');e.textContent=t;e.classList.remove('hide');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.add('hide'),2400)}
+
+function render(){
+  $('count').innerHTML=words.length+'<small>'+(words.length===1?'word':'words')+'</small>';
+  const q=$('q').value.trim().toLowerCase(), s=$('sort').value;
+  let l=words.filter(w=>!q||[w.word,w.meaning,w.synonyms,w.examples].join(' ').toLowerCase().includes(q));
+  l.sort(s==='az'?(a,b)=>a.word.localeCompare(b.word):s==='learn'?(a,b)=>(a.status==='known')-(b.status==='known')||b.created-a.created:(a,b)=>b.created-a.created);
+  $('list').innerHTML=l.map(w=>`<li><button data-id="${esc(w.id)}"><span class="w">${esc(w.word)}</span>${w.pos?` <span class="pos">${esc(w.pos)}</span>`:''}<span class="dot${w.status==='known'?' k':''}" title="${w.status==='known'?'Known':'Learning'}"></span><span class="m">${esc(w.meaning)}</span></button></li>`).join('');
+  $('empty').classList.toggle('hide',words.length>0);
+  $('copyAll').classList.toggle('hide',!words.length);
+  // word of the day
+  const t=$('today');
+  if(words.length>2&&!q){
+    const d=new Date(),k=d.getFullYear()*400+d.getMonth()*31+d.getDate();
+    const w=[...words].sort((a,b)=>a.created-b.created)[k%words.length];
+    t.innerHTML=`<p class="lab">Today's word from your book</p><button data-id="${esc(w.id)}" style="all:unset;cursor:pointer;display:block"><span class="w">${esc(w.word)}</span> <span class="pos">${esc(w.pos)}</span><br>${esc(w.meaning)}</button>`;
+    t.classList.remove('hide');
+  } else t.classList.add('hide');
+}
+$('q').addEventListener('input',render);
+$('sort').addEventListener('change',render);
+document.addEventListener('click',e=>{const b=e.target.closest('#list button[data-id],#today button[data-id]');if(b)openDetail(b.dataset.id)});
+
+/* ---------- detail ---------- */
+const spk='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 5 6 9H2v6h4l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/></svg>';
+function openDetail(id){
+  const w=words.find(x=>x.id===id); if(!w){show('list');return}
+  cur=id;
+  const ex=(w.examples||'').split('\n').map(s=>s.trim()).filter(Boolean);
+  const dt=new Date(w.created).toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'});
+  $('vDetail').innerHTML=`
+    <div class="top"><div><h2 class="w">${esc(w.word)}</h2>${w.pos?`<span class="pos">${esc(w.pos)}</span>`:''}</div>
+    <button class="say" id="say" aria-label="Say it aloud">${spk}</button></div>
+    <div class="sec"><h3>Meaning</h3><p>${esc(w.meaning)}</p></div>
+    ${ex.length?`<div class="sec"><h3>Used in a sentence</h3><ul class="ex">${ex.map(s=>`<li>${esc(s)}</li>`).join('')}</ul></div>`:''}
+    ${w.synonyms?`<div class="sec"><h3>Synonyms</h3><p>${esc(w.synonyms)}</p></div>`:''}
+    ${w.notes?`<div class="sec"><h3>Notes</h3><p style="white-space:pre-wrap">${esc(w.notes)}</p></div>`:''}
+    <p class="meta">Added ${esc(dt)}${w.source?' · from '+esc(w.source):''} · ${w.status==='known'?'Known':'Still learning'}${w.reviews?' · reviewed '+w.reviews+'×':''}</p>
+    <div class="dacts"><button id="back">← All words</button><button id="edit">Edit</button><button id="toggle">${w.status==='known'?'Mark learning':'Mark known'}</button><button id="del">Delete</button></div>`;
+  show('detail');
+}
+function say(t){try{const u=new SpeechSynthesisUtterance(t);u.lang='en-US';u.rate=.9;speechSynthesis.cancel();speechSynthesis.speak(u)}catch(e){toast('Speech is not available here')}}
+$('vDetail').addEventListener('click',e=>{
+  const w=words.find(x=>x.id===cur); if(!w)return;
+  const id=e.target.closest('button')?.id;
+  if(id==='say')say(w.word);
+  if(id==='back'){cur=null;show('list')}
+  if(id==='edit')openEdit(w);
+  if(id==='toggle'){put({...w,status:w.status==='known'?'learning':'known',updated:Date.now()});openDetail(w.id)}
+  if(id==='del'){const b=$('del');if(b.classList.contains('warn')){remove(w.id);cur=null;show('list');toast('Deleted “'+w.word+'”')}else{b.classList.add('warn');b.textContent='Tap again to delete';setTimeout(()=>{if(b.isConnected){b.classList.remove('warn');b.textContent='Delete'}},4000)}}
+});
+
+/* ---------- add / edit ---------- */
+const F={word:'fWord',pos:'fPos',meaning:'fMeaning',examples:'fEx',synonyms:'fSyn',notes:'fNotes',source:'fSource'};
+function openEdit(w){
+  editing=w?w.id:null;
+  $('editTitle').textContent=w?'Edit word':'New word';
+  if(w)for(const k in F)$(F[k]).value=w[k]||'';
+  $('fillMsg').textContent='';
+  show('edit'); if(!w)setTimeout(()=>$('fWord').focus(),50);
+}
+function clearForm(){$('form').reset();editing=null;$('gem').open=false;$('gemMsg').textContent=''}
+$('form').addEventListener('submit',e=>{
+  e.preventDefault();
+  const v={};for(const k in F)v[k]=$(F[k]).value.trim();
+  if(!v.word||!v.meaning)return;
+  const old=editing&&words.find(x=>x.id===editing);
+  const dup=!old&&words.find(x=>x.word.toLowerCase()===v.word.toLowerCase());
+  const w=old?{...old,...v,updated:Date.now()}:{id:'w'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),...v,status:'learning',reviews:0,created:Date.now(),updated:Date.now()};
+  put(w); clearForm(); openDetail(w.id);
+  toast(dup?'Saved — note you already had “'+v.word+'”':'Saved “'+v.word+'”');
+});
+$('cancel').addEventListener('click',()=>{const c=editing;clearForm();c?openDetail(c):show('list')});
+
+function applyDetails(r){
+  if(!r||typeof r!=='object')return false;
+  const set=(id,val)=>{if(val&&!$(id).value.trim())$(id).value=val};
+  const pos=String(r.pos||'').toLowerCase().trim();
+  if(pos&&[...$('fPos').options].some(o=>o.value===pos)&&!$('fPos').value)$('fPos').value=pos;
+  set('fMeaning',String(r.meaning||''));
+  set('fEx',Array.isArray(r.examples)?r.examples.map(String).join('\n'):String(r.examples||''));
+  set('fSyn',Array.isArray(r.synonyms)?r.synonyms.map(String).join(', '):String(r.synonyms||''));
+  set('fNotes',String(r.notes||''));
+  return !!(r.meaning||r.examples||r.synonyms||r.notes);
+}
+/* --- External AI hand-off: copy a question, paste the answer back --- */
+function gemQuestion(word){
+  return `Give dictionary-style details for the English word or phrase "${word}". Reply with ONLY this JSON, no other text:
+{"pos":"noun, verb, adjective, adverb, phrase, idiom, preposition, conjunction or other","meaning":"clear plain-English meaning in one or two short sentences","examples":["natural example sentence 1","natural example sentence 2"],"synonyms":["up to 4 synonyms"],"notes":"one short line: pronunciation hint and usage tip"}`;
+}
+$('gemGo').addEventListener('click',e=>{
+  const word=$('fWord').value.trim();
+  if(!word){$('gemMsg').textContent='Type the word first.';$('fWord').focus();return}
+  try{navigator.clipboard.writeText(gemQuestion(word)).then(()=>$('gemMsg').textContent='Question copied — paste it into your AI app, then bring the answer back here.',()=>$('gemMsg').textContent='Could not copy automatically. Ask your AI for the meaning, part of speech, 2 examples and synonyms of “'+word+'”.')}catch(x){}
+});
+function parseGemini(t){
+  const s=t.replace(/```(json)?/gi,'');
+  const a=s.indexOf('{'),b=s.lastIndexOf('}');
+  if(a>=0&&b>a){try{return JSON.parse(s.slice(a,b+1))}catch(e){}}
+  // plain-text answer: look for labelled lines
+  const grab=re=>{const m=s.match(re);return m?m[1].trim():''};
+  const r={pos:grab(/part of speech\W*\s*([a-z ]+)/i),meaning:grab(/(?:meaning|definition)\W*\s*([^\n]+)/i),synonyms:grab(/synonyms?\W*\s*([^\n]+)/i),notes:grab(/(?:notes?|usage|pronunciation)\W*\s*([^\n]+)/i)};
+  const ex=s.split('\n').map(l=>l.replace(/^[\s*\-•\d.)]+/,'').trim()).filter(l=>/^["“].+["”]$/.test(l)||/^example\W/i.test(l)).map(l=>l.replace(/^example\s*\d*\W*\s*/i,'').replace(/^["“]|["”]$/g,''));
+  r.examples=ex.join('\n');
+  if(!r.meaning){const first=s.split('\n').map(l=>l.trim()).find(l=>l.length>12);r.meaning=first||''}
+  return r;
+}
+$('gemUse').addEventListener('click',()=>{
+  const t=$('gemAns').value.trim(), m=$('gemMsg');
+  if(!t){m.textContent='Paste the AI\'s answer into the box first.';return}
+  if(applyDetails(parseGemini(t))){m.textContent='Filled the empty fields from the answer — check them before saving.';$('gemAns').value='';$('gem').open=false;$('fMeaning').scrollIntoView({block:'center'})}
+  else m.textContent='Could not read that answer. Copy the meaning and examples into the fields yourself.';
+});
+$('fill').addEventListener('click',async()=>{
+  const word=$('fWord').value.trim(); const m=$('fillMsg');
+  if(!word){m.textContent='Type the word first.';$('fWord').focus();return}
+  if(!sampler)return;
+  const b=$('fill');b.disabled=true;m.textContent='Asking Claude…';
+  try{
+    const ctx=$('fSource').value.trim();
+    const r=await sampler.json(`You are helping someone keep a vocabulary notebook. Give dictionary-style details for the English word or phrase "${word}"${ctx?` (they came across it in: ${ctx})`:''}.
+Reply with JSON only, in this shape:
+{"pos":"one of: noun, verb, adjective, adverb, phrase, idiom, preposition, conjunction, other","meaning":"a clear, plain-English meaning in one or two short sentences (the most common sense first)","examples":["two natural example sentences showing typical use"],"synonyms":["up to 4 synonyms"],"notes":"one short line: pronunciation hint and any usage tip (formal/informal, common collocations)"}`,{modelTier:'default'});
+    if(applyDetails(r))m.textContent='Filled in the empty fields — edit anything you like before saving.';
+    else m.textContent='No answer came back. Try again.';
+  }catch(e){
+    m.textContent=e?.code==='not_granted'?'Claude help is turned off for this page.':e?.code==='rate_limited'?'Too many requests — try again in a minute.':'Could not reach Claude. You can type the details yourself.';
+    if(e?.code==='not_granted')b.classList.add('hide');
+  }
+  b.disabled=false;
+});
+
+/* ---------- review ---------- */
+function startReview(){
+  const l=words.filter(w=>w.status!=='known'), k=words.filter(w=>w.status==='known');
+  const sh=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+  deck=[...sh(l),...sh(k).slice(0,Math.max(0,10-l.length))].slice(0,20); di=0;
+  show('review'); drawCard();
+}
+function drawCard(){
+  const done=di>=deck.length;
+  $('rBox').classList.toggle('hide',done); $('rDone').classList.toggle('hide',!done);
+  if(!deck.length){$('rInfo').textContent='';$('rDone').innerHTML='<div class="w">Nothing to review</div>Add a few words first.';return}
+  if(done){$('rInfo').textContent='';$('rDone').innerHTML=`<div class="w">Round done</div>You went through ${deck.length} word${deck.length>1?'s':''}.<p><button class="p" id="again">Another round</button></p>`;return}
+  const w=deck[di]; shown=false;
+  $('rInfo').textContent=`Card ${di+1} of ${deck.length} · tap the card to see the meaning`;
+  const ex=(w.examples||'').split('\n').map(s=>s.trim()).filter(Boolean)[0];
+  $('card').innerHTML=`<span class="w">${esc(w.word)}</span>${w.pos?`<span class="pos">${esc(w.pos)}</span>`:''}<span class="hint">Do you remember what it means?</span><span class="ans hide">${esc(w.meaning)}${ex?`<i>“${esc(ex)}”</i>`:''}</span>`;
+}
+$('card').addEventListener('click',()=>{shown=!shown;$('card').querySelector('.ans')?.classList.toggle('hide',!shown);$('card').querySelector('.hint')?.classList.toggle('hide',shown);if(shown)say(deck[di].word)});
+function grade(known){const w=deck[di];if(!w)return;const fresh=words.find(x=>x.id===w.id)||w;put({...fresh,status:known?'known':'learning',reviews:(fresh.reviews||0)+1,lastReviewed:Date.now()});di++;drawCard()}
+$('rYes').addEventListener('click',()=>grade(true));
+$('rNo').addEventListener('click',()=>grade(false));
+$('rDone').addEventListener('click',e=>{if(e.target.id==='again')startReview()});
+
+/* ---------- nav + copy ---------- */
+$('nList').addEventListener('click',()=>{cur=null;render();show('list')});
+$('nAdd').addEventListener('click',()=>{clearForm();openEdit(null)});
+$('nReview').addEventListener('click',startReview);
+$('copyAll').addEventListener('click',async()=>{
+  const t=[...words].sort((a,b)=>a.word.localeCompare(b.word)).map(w=>`${w.word}${w.pos?' ('+w.pos+')':''}\n  Meaning: ${w.meaning}${w.examples?'\n  Examples: '+w.examples.split('\n').join(' | '):''}${w.synonyms?'\n  Synonyms: '+w.synonyms:''}${w.notes?'\n  Notes: '+w.notes:''}`).join('\n\n');
+  try{await navigator.clipboard.writeText(t);toast('Copied '+words.length+' words')}catch(e){toast('Copy was blocked here')}
+});
+}
+</script>
+<script>if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}))</script>
+</body>
+</html>
