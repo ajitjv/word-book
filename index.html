@@ -449,7 +449,7 @@ $('gKeySave').addEventListener('click',()=>{
 });
 $('gKeyDel').addEventListener('click',()=>{try{localStorage.removeItem(GK);localStorage.removeItem(GM);localStorage.removeItem(GF)}catch(e){}keyUI();$('keyBox').classList.add('hide');$('fillMsg').textContent='Gemini key removed from this phone.'});
 $('gKeyEdit').addEventListener('click',()=>{$('keyBox').classList.toggle('hide');$('fillMsg').textContent='Paste a new key and tap Save key, or tap Remove saved key.'});
-async function geminiAsk(key,prompt){
+async function geminiAsk(key,prompt,status=()=>{}){
   const base='https://generativelanguage.googleapis.com/v1beta/models';
   let think=true; // ask for quick answers (less thinking); dropped if a model doesn't support it
   const mk=()=>JSON.stringify({contents:[{parts:[{text:prompt}]}],generationConfig:Object.assign({responseMimeType:'application/json',temperature:0.3},think?{thinkingConfig:{thinkingLevel:'low'}}:{})});
@@ -475,17 +475,18 @@ async function geminiAsk(key,prompt){
   // if a backup model worked recently, start there instead of waiting on the busy one
   try{fast=JSON.parse(localStorage.getItem(GF)||'null')}catch(e){}
   let cur=fast&&fast.until>Date.now()?fast.model:primary;
+  status('Asking '+cur);
   let r=await go(cur);
   if(cur===primary&&(r.status===404||(r.status===400&&!model))){
     const c=await flashModels(), pick=c.find(n=>!n.endsWith('-lite'))||c[0];
-    if(pick){primary=cur=pick;try{localStorage.setItem(GM,pick)}catch(e){}r=await go(pick)}
+    if(pick){primary=cur=pick;try{localStorage.setItem(GM,pick)}catch(e){}status('Asking '+pick);r=await go(pick)}
     else if(listErr)r=listErr;
   }
   // Google's servers busy: wait and retry once, then try other Flash models
-  if(busy(r.status)){await wait(1500);r=await go(cur)}
+  if(busy(r.status)){status(cur+' is busy — retrying');await wait(1500);r=await go(cur)}
   if(busy(r.status)){
     const tries=[primary,'gemini-flash-lite-latest',...await flashModels()].filter((n,i,a)=>n!==cur&&a.indexOf(n)===i).slice(0,4);
-    for(const m of tries){$('fillMsg').textContent='Gemini is busy — trying '+m+'…';const x=await go(m);if(x.ok){r=x;cur=m;fellBack=true;break}}
+    for(const m of tries){status('Busy — now trying '+m);const x=await go(m);if(x.ok){r=x;cur=m;fellBack=true;break}}
   }
   if(!r.ok){const e=await r.json().catch(()=>({}));const err=new Error(e.error?.message||'');err.status=r.status;throw err}
   try{if(fellBack&&cur!==primary)localStorage.setItem(GF,JSON.stringify({model:cur,until:Date.now()+30*60e3}));else if(cur===primary)localStorage.removeItem(GF)}catch(e){}
@@ -497,12 +498,17 @@ $('gemBtn').addEventListener('click',async()=>{
   if(!key){$('keyBox').classList.toggle('hide');m.textContent='';return}
   const word=$('fWord').value.trim();
   if(!word){m.textContent='Type the word first.';$('fWord').focus();return}
-  b.disabled=true;m.textContent='Asking Gemini…';
+  b.disabled=true;
+  const t0=Date.now();let stage='Asking Gemini';
+  const tick=()=>{m.textContent=stage+'… '+Math.floor((Date.now()-t0)/1000)+' s'};tick();
+  const iv=setInterval(tick,1000);
   try{
-    const t0=Date.now(), res=await geminiAsk(key,gemQuestion(word)), secs=((Date.now()-t0)/1000).toFixed(1);
+    const res=await geminiAsk(key,gemQuestion(word),st=>{stage=st;tick()}), secs=((Date.now()-t0)/1000).toFixed(1);
+    clearInterval(iv);
     if(applyDetails(parseGemini(res.text)))m.textContent='Filled by '+res.model+' in '+secs+' s — check the details before saving.';
     else m.textContent='Gemini didn\'t send usable details. Try again.';
   }catch(e){
+    clearInterval(iv);
     const msg=(e.message||'').toLowerCase();
     m.textContent=[500,502,503,504].includes(e.status)?'Google\'s Gemini servers are busy right now (not a problem with your key). Try again in a few minutes, or use Look up or Ask Gemini meanwhile.':e.status===429?'Gemini\'s free limit is reached for now. Wait a minute and try again.':(e.status===400||e.status===403)&&/key|permission|api/.test(msg)?'That Gemini key didn\'t work. Check it, or remove it and paste it again.':e.status?'Gemini said: '+(e.message||('error '+e.status)):'Couldn\'t reach Gemini. Check your internet and try again.';
   }
